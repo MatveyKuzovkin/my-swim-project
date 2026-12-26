@@ -202,6 +202,28 @@ def build_report(conn):
                 df.to_excel(writer, sheet_name=sheet_name(event, gender), index=False)
 
 
+# ============= ПОИСК =============
+def search_results(conn):
+    conn.create_function("fold", 1, str.casefold)  # чтобы регистр букв не мешал
+    while True:
+        last = input("\n🔍 Фамилия (Enter — выход): ").strip()
+        if not last:
+            break
+        rows = conn.execute("""
+            SELECT p.first_name, p.last_name, e.name, r.time_seconds, r.place
+            FROM results r
+            JOIN participants p ON r.participant_id = p.id
+            JOIN events e ON r.event_id = e.id
+            WHERE fold(p.last_name) = fold(?)
+            ORDER BY e.name
+        """, (last,)).fetchall()
+
+        if not rows:
+            print("Никого не найдено")
+        for first, surname, event, seconds, place in rows:
+            print(f"{first} {surname} | {event} | {format_time(seconds)} | место: {place or '—'}")
+
+
 # ============= ГЛАВНАЯ =============
 def main():
     if not os.path.exists(INPUT_EXCEL):
@@ -213,8 +235,9 @@ def main():
     load_data(conn)
     calculate_places(conn)
     build_report(conn)
-    conn.close()
     print(f"\n✅ Готово! Протокол: {OUTPUT_EXCEL}")
+    search_results(conn)
+    conn.close()
 
 
 if __name__ == "__main__":
